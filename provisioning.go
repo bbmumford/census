@@ -39,6 +39,19 @@ const (
 	IdentityEmailVerifiedAttr = "email_verified"
 )
 
+// IdentitySignInDisabledAttr marks an identity edge whose sign-in method the
+// subject turned off. "true" refuses EnsureUser for a returning subject through
+// that edge (ErrIdentitySignInDisabled); absent or any other value admits it. A
+// consumer listing or changing a subject's sign-in methods reads and writes it
+// on the edge; Found and EnsureUser never write it, so a new identity signs in.
+const IdentitySignInDisabledAttr = "signInDisabled"
+
+// SignInDisabled reports whether an identity edge carries
+// IdentitySignInDisabledAttr set to "true".
+func SignInDisabled(edge nexus.Relationship) bool {
+	return edge.Attrs[IdentitySignInDisabledAttr] == "true"
+}
+
 // emailIdentityEdge is the edge a subject holds to an address it signs in by
 // emailed code with (subject -[identity:email]-> the address, lower-cased): the
 // identity edge EnsureUser and Found write for a provider named "email".
@@ -91,6 +104,11 @@ var (
 	// provider identity, so a founding write never creates a second account for
 	// one identity.
 	ErrIdentityHeld = errors.New("census: the provider identity already belongs to a subject")
+	// ErrIdentitySignInDisabled is returned by EnsureUser when the returning
+	// subject's identity edge carries IdentitySignInDisabledAttr: the subject
+	// turned that sign-in method off, so the sign-in is refused and nothing is
+	// written.
+	ErrIdentitySignInDisabled = errors.New("census: this sign-in method is turned off for the subject")
 )
 
 // Provisioner turns an external provider identity into a census subject: it finds
@@ -232,7 +250,9 @@ func (p *Provisioner) WithFoundingSeat(seat FoundingSeat) *Provisioner {
 // comes from its actual memberships, never a caller hint). A returning subject
 // holding several partitions is answered with its subject, an empty partition
 // and an *AmbiguousPartitionError naming them, so a sign-in can have the person
-// choose among exactly those.
+// choose among exactly those. A returning subject whose identity edge has that
+// sign-in method turned off (IdentitySignInDisabledAttr) is refused with
+// ErrIdentitySignInDisabled, before its partition is resolved.
 //
 // A first-time subject's entity, identity edge and membership edge are written
 // in one Atomic transaction that looks the identity up again before it writes,
@@ -257,6 +277,9 @@ func (p *Provisioner) EnsureUser(ctx context.Context, identity ProviderIdentity,
 		return "", "", fmt.Errorf("census: lookup identity: %w", err)
 	}
 	if len(edges) > 0 {
+		if SignInDisabled(edges[0]) {
+			return "", "", ErrIdentitySignInDisabled
+		}
 		return p.returningSubject(ctx, edges[0].From)
 	}
 
@@ -273,6 +296,7 @@ func (p *Provisioner) EnsureUser(ctx context.Context, identity ProviderIdentity,
 	// in one transaction. Each Grant records its edge to the transfer log
 	// (provenance for a new account) in the same transaction.
 	var held string
+	var heldDisabled bool
 	meta := ChangeMeta{Partition: partition, Trigger: "ensure_user", Source: identity.Provider, Auto: true}
 	err = p.graph.Atomic(ctx, func(tx *GraphTx) error {
 		found, err := tx.InEdges(ctx, identity.ProviderUserID, idEdge)
@@ -280,7 +304,7 @@ func (p *Provisioner) EnsureUser(ctx context.Context, identity ProviderIdentity,
 			return fmt.Errorf("census: lookup identity: %w", err)
 		}
 		if len(found) > 0 {
-			held = found[0].From
+			held, heldDisabled = found[0].From, SignInDisabled(found[0])
 			return nil
 		}
 		subject, err = p.putSubject(ctx, tx, identity)
@@ -299,6 +323,9 @@ func (p *Provisioner) EnsureUser(ctx context.Context, identity ProviderIdentity,
 		return "", "", err
 	}
 	if held != "" {
+		if heldDisabled {
+			return "", "", ErrIdentitySignInDisabled
+		}
 		return p.returningSubject(ctx, held)
 	}
 	return subject, partition, nil
