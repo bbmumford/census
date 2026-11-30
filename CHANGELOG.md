@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/bbmumford/census/compare/v0.4.0...v0.5.0) (2026-11-30)
+
+
+### Features
+
+* census mints and seats subjects only in partition ids that warrant's partition-id grammar accepts ([01279bf](https://github.com/bbmumford/census/commit/01279bf8726819cabd3a7ac620066853b0a62cc1))
+
 ## [0.4.0](https://github.com/bbmumford/census/compare/v0.3.0...v0.4.0) (2026-11-30)
 
 
