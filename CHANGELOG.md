@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/bbmumford/census/compare/v0.3.0...v0.4.0) (2026-11-30)
+
+
+### Features
+
+* an identity edge can carry signInDisabled, and EnsureUser refuses a returning subject through one ([1ae9e37](https://github.com/bbmumford/census/commit/1ae9e37747e6592d2be54dca5e35546e38aa8a2a))
+
 ## [0.3.0](https://github.com/bbmumford/census/compare/v0.2.0...v0.3.0) (2026-11-28)
 
 
