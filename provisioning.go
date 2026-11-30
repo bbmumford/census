@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/bbmumford/nexus"
+	"github.com/bbmumford/warrant/partitionid"
 )
 
 // ProviderIdentity is an external (e.g. OAuth) identity a Provisioner maps to a
@@ -252,7 +253,10 @@ func (p *Provisioner) WithFoundingSeat(seat FoundingSeat) *Provisioner {
 // and an *AmbiguousPartitionError naming them, so a sign-in can have the person
 // choose among exactly those. A returning subject whose identity edge has that
 // sign-in method turned off (IdentitySignInDisabledAttr) is refused with
-// ErrIdentitySignInDisabled, before its partition is resolved.
+// ErrIdentitySignInDisabled, before its partition is resolved. An assigned
+// partition the partition-id grammar refuses (warrant's partitionid, the rule
+// warrant binds a principal's partition by) is refused before anything is
+// written, so no subject is seated where no warrant could authorize it.
 //
 // A first-time subject's entity, identity edge and membership edge are written
 // in one Atomic transaction that looks the identity up again before it writes,
@@ -290,6 +294,9 @@ func (p *Provisioner) EnsureUser(ctx context.Context, identity ProviderIdentity,
 	}
 	if partition == "" {
 		return "", "", ErrNoPartition
+	}
+	if err := partitionid.Check(partition); err != nil {
+		return "", "", fmt.Errorf("census: onboarding: %w", err)
 	}
 
 	// CREATE the subject entity, its identity edge, and its partition membership
@@ -389,6 +396,8 @@ func (p *Provisioner) Found(ctx context.Context, identity ProviderIdentity, part
 // run a transaction answers ErrNoTransaction and writes nothing. A non-empty
 // name is written as the partition entity's PartitionNameAttr in the same
 // transaction, so a partition founded with a name is never seen without it.
+// A minted id the partition-id grammar refuses (warrant's partitionid) fails the
+// transaction before anything is written, whatever GraphConfig.NewID produced.
 func (p *Provisioner) FoundNamed(ctx context.Context, identity ProviderIdentity, partitionType, name string) (subject string, partition string, err error) {
 	if identity.Provider == "" || identity.ProviderUserID == "" {
 		return "", "", ErrIdentityIncomplete
@@ -406,6 +415,9 @@ func (p *Provisioner) FoundNamed(ctx context.Context, identity ProviderIdentity,
 			return ErrIdentityHeld
 		}
 		partition = tx.newID()
+		if err := partitionid.Check(partition); err != nil {
+			return fmt.Errorf("census: mint partition: %w", err)
+		}
 		minted := &nexus.Entity{ID: partition, Type: partitionType}
 		if name != "" {
 			minted.Attrs = map[string]string{PartitionNameAttr: name}
@@ -536,11 +548,16 @@ func DecidingCandidates(res nexus.Resolution) []string {
 // new partition). partitionType defaults to "partition". A self-serve assigner is
 // then `func(ctx, _, _) (string, error) { return p.MintPartition(ctx, "") }`; the
 // consumer bootstraps any per-partition setup (e.g. a billing profile) around it.
+// An id the partition-id grammar refuses (warrant's partitionid) is returned as an
+// error unwrapping to partitionid.ErrInvalid, and no entity is written.
 func (p *Provisioner) MintPartition(ctx context.Context, partitionType string) (string, error) {
 	if partitionType == "" {
 		partitionType = "partition"
 	}
 	id := p.graph.newID()
+	if err := partitionid.Check(id); err != nil {
+		return "", fmt.Errorf("census: mint partition: %w", err)
+	}
 	if err := p.graph.graph.PutEntity(ctx, &nexus.Entity{ID: id, Type: partitionType}); err != nil {
 		return "", fmt.Errorf("census: mint partition: %w", err)
 	}
