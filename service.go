@@ -29,6 +29,7 @@ type Service struct {
 	now      func() time.Time
 	newToken func() string
 	newKey   func() string
+	kinds    *SpendKinds
 	// identifierKey keys every login-identifier digest (identifierDigest).
 	identifierKey []byte
 	// missDigest is the Hasher's digest of a random secret nobody holds. Authenticate and
@@ -86,7 +87,7 @@ func NewService(c Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{store: c.Store, enc: c.Encryptor, hasher: c.Hasher, codes: c.Codes, now: c.Now, newToken: c.NewToken, newKey: c.NewKey, missDigest: missDigest, identifierKey: idKey}
+	s := &Service{store: c.Store, enc: c.Encryptor, hasher: c.Hasher, codes: c.Codes, now: c.Now, newToken: c.NewToken, newKey: c.NewKey, missDigest: missDigest, identifierKey: idKey, kinds: newSpendKinds()}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -250,16 +251,24 @@ func (s *Service) spendEmailCode(ctx context.Context, c EmailCode) error {
 	return nil
 }
 
+// SpendKinds is the registry of the namespaces SpendID accepts; a consumer declares its kinds in it
+// at composition, before it spends.
+func (s *Service) SpendKinds() *SpendKinds { return s.kinds }
+
 // SpendID puts the id of a single-use token another component signed — a login handoff, a native
-// sign-in code — on the store's spent list until expiresAt, reporting whether this call is the first
-// to put it there. An empty id is refused: it names no token, and recording it would refuse every
-// later empty id. The consumer verifies the token before it spends the id and refuses a token whose
-// id was already spent.
-func (s *Service) SpendID(ctx context.Context, id string, expiresAt time.Time) (bool, error) {
+// sign-in code — on the store's spent list until expiresAt, kept in ns, reporting whether this call
+// is the first to put it there. ns must be one this Service's SpendKinds minted (ErrSpendNamespace),
+// so no id is spent under a namespace nobody declared. An empty id is refused: it names no token,
+// and recording it would refuse every later empty id. The consumer verifies the token before it
+// spends the id and refuses a token whose id was already spent.
+func (s *Service) SpendID(ctx context.Context, ns SpendNamespace, id string, expiresAt time.Time) (bool, error) {
+	if ns.kinds == nil || ns.kinds != s.kinds {
+		return false, ErrSpendNamespace
+	}
 	if id == "" {
 		return false, ErrNoSpentID
 	}
-	return s.store.SpendID(ctx, id, expiresAt.UnixNano(), s.now().UnixNano())
+	return s.store.SpendID(ctx, ns.key(id), expiresAt.UnixNano(), s.now().UnixNano())
 }
 
 // ── API keys ──

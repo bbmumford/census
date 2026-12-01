@@ -268,20 +268,27 @@ func TestVaultStore_EmptyPartitionReachesNothing(t *testing.T) {
 }
 
 // Service.SpendID spends an id once until its expiry, through the store the email codes spend into,
-// and refuses an empty id.
+// in a declared namespace, and refuses an empty id.
 func TestServiceSpendIDSpendsOnce(t *testing.T) {
 	svc, err := NewService(Config{Store: NewMemStore(), Encryptor: revEncryptor{}, Hasher: plainHasher{}, IdentifierKey: testIdentifierKey})
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.SpendKinds().Register("handoff", ""); err != nil {
+		t.Fatal(err)
+	}
+	ns, err := svc.SpendKinds().Namespace("handoff", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	exp := time.Now().Add(time.Minute)
-	if first, err := svc.SpendID(ctx, "handoff-1", exp); err != nil || !first {
+	if first, err := svc.SpendID(ctx, ns, "handoff-1", exp); err != nil || !first {
 		t.Fatalf("first spend = %v, %v", first, err)
 	}
-	if first, err := svc.SpendID(ctx, "handoff-1", exp); err != nil || first {
+	if first, err := svc.SpendID(ctx, ns, "handoff-1", exp); err != nil || first {
 		t.Fatalf("second spend = %v, %v; want refused", first, err)
 	}
-	if _, err := svc.SpendID(ctx, "", exp); !errors.Is(err, ErrNoSpentID) {
+	if _, err := svc.SpendID(ctx, ns, "", exp); !errors.Is(err, ErrNoSpentID) {
 		t.Fatalf("empty id: err = %v, want ErrNoSpentID", err)
 	}
 }
