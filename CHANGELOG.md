@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.0](https://github.com/bbmumford/census/compare/v0.5.0...v0.6.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* Service.SpendID takes a SpendNamespace before the id. A caller declares its kinds with SpendKinds().Register and mints the namespace with SpendKinds().Namespace; the untyped SpendID(ctx, id, expiresAt) is gone.
+
+### Features
+
+* SpendID spends in a declared namespace from a SpendKinds registry ([3848474](https://github.com/bbmumford/census/commit/384847496ce66168b32b30ecceef34750551e082))
+
 ## [0.5.0](https://github.com/bbmumford/census/compare/v0.4.0...v0.5.0) (2026-11-30)
 
 
