@@ -217,8 +217,8 @@ func TestAPIKey_MintVerifyRevoke(t *testing.T) {
 }
 
 // TestVaultStore_EmptyPartitionReachesNothing pins the partition boundary on the
-// credential and key store. An empty partition used to drop the partition
-// predicate, so a caller that simply left the field unset listed and revoked
+// credential and key store. A store that drops the partition predicate for an
+// empty partition lets a caller that left the field unset list and revoke
 // across every partition.
 //
 // It compares three outcomes rather than checking each call against what that
