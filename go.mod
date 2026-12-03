@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/bbmumford/nexus v0.1.0
-	github.com/bbmumford/warrant v0.1.1-0.20261130055727-5fbc100936fe
+	github.com/bbmumford/warrant v0.2.0
 	modernc.org/sqlite v1.53.0
 )
 
