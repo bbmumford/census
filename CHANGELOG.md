@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/bbmumford/census/compare/v0.6.0...v0.6.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* go.mod requires warrant v0.2.0, the published release holding the partition-id package census uses ([f7c7cc1](https://github.com/bbmumford/census/commit/f7c7cc10bb5989530b17cf23678058430c806ac6))
+
 ## [0.6.0](https://github.com/bbmumford/census/compare/v0.5.0...v0.6.0) (2026-12-02)
 
 
